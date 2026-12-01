@@ -1,0 +1,381 @@
+desc:IKO42 Ring Gain + LFE
+//author: Przemyslaw Danowski
+//tags: ambisonics atmos utility lfe
+//version: 1.0.0
+//Elevation-band gains for the 42 decoder outputs (IKO42-SYM or original IKO42) + LFE send.
+//LFE = sum of the 42 inputs (before band gains, ~ omni W), 4th-order Linkwitz-Riley low-pass,
+//output on pin 43 ("LFE"). Master also scales the LFE.
+//Knobs: drag up/down (Ctrl/Cmd = fine), mouse wheel, double-click = default value.
+//S = solo (several bands at once), M = mute. All parameters are automatable.
+
+slider1:0<-60,12,0.1>-N pole 90° [dB]
+slider2:0<-60,12,0.1>-Ring +55° [dB]
+slider3:0<-60,12,0.1>-Ring +31° [dB]
+slider4:0<-60,12,0.1>-Ring +18° [dB]
+slider5:0<-60,12,0.1>-Equator 0° [dB]
+slider6:0<-60,12,0.1>-Ring -18° [dB]
+slider7:0<-60,12,0.1>-Ring -31° [dB]
+slider8:0<-60,12,0.1>-Ring -55° [dB]
+slider9:0<-60,12,0.1>-S pole -90° [dB]
+slider10:0<-24,12,0.1>-Master [dB]
+slider11:0<0,1,1{IKO42-SYM,IKO42 (original)}>-Layout
+slider12:0<0,1,1{off,on}>-Mute N pole
+slider13:0<0,1,1{off,on}>-Mute +55°
+slider14:0<0,1,1{off,on}>-Mute +31°
+slider15:0<0,1,1{off,on}>-Mute +18°
+slider16:0<0,1,1{off,on}>-Mute Equator
+slider17:0<0,1,1{off,on}>-Mute -18°
+slider18:0<0,1,1{off,on}>-Mute -31°
+slider19:0<0,1,1{off,on}>-Mute -55°
+slider20:0<0,1,1{off,on}>-Mute S pole
+slider21:0<0,1,1{off,on}>-Solo N pole
+slider22:0<0,1,1{off,on}>-Solo +55°
+slider23:0<0,1,1{off,on}>-Solo +31°
+slider24:0<0,1,1{off,on}>-Solo +18°
+slider25:0<0,1,1{off,on}>-Solo Equator
+slider26:0<0,1,1{off,on}>-Solo -18°
+slider27:0<0,1,1{off,on}>-Solo -31°
+slider28:0<0,1,1{off,on}>-Solo -55°
+slider29:0<0,1,1{off,on}>-Solo S pole
+slider30:-10<-60,12,0.1>-LFE [dB]
+slider31:100<40,160,1>-LFE crossover [Hz]
+slider32:0<0,1,1{off,on}>-Mute LFE
+
+in_pin:Ch 1
+in_pin:Ch 2
+in_pin:Ch 3
+in_pin:Ch 4
+in_pin:Ch 5
+in_pin:Ch 6
+in_pin:Ch 7
+in_pin:Ch 8
+in_pin:Ch 9
+in_pin:Ch 10
+in_pin:Ch 11
+in_pin:Ch 12
+in_pin:Ch 13
+in_pin:Ch 14
+in_pin:Ch 15
+in_pin:Ch 16
+in_pin:Ch 17
+in_pin:Ch 18
+in_pin:Ch 19
+in_pin:Ch 20
+in_pin:Ch 21
+in_pin:Ch 22
+in_pin:Ch 23
+in_pin:Ch 24
+in_pin:Ch 25
+in_pin:Ch 26
+in_pin:Ch 27
+in_pin:Ch 28
+in_pin:Ch 29
+in_pin:Ch 30
+in_pin:Ch 31
+in_pin:Ch 32
+in_pin:Ch 33
+in_pin:Ch 34
+in_pin:Ch 35
+in_pin:Ch 36
+in_pin:Ch 37
+in_pin:Ch 38
+in_pin:Ch 39
+in_pin:Ch 40
+in_pin:Ch 41
+in_pin:Ch 42
+out_pin:Ch 1
+out_pin:Ch 2
+out_pin:Ch 3
+out_pin:Ch 4
+out_pin:Ch 5
+out_pin:Ch 6
+out_pin:Ch 7
+out_pin:Ch 8
+out_pin:Ch 9
+out_pin:Ch 10
+out_pin:Ch 11
+out_pin:Ch 12
+out_pin:Ch 13
+out_pin:Ch 14
+out_pin:Ch 15
+out_pin:Ch 16
+out_pin:Ch 17
+out_pin:Ch 18
+out_pin:Ch 19
+out_pin:Ch 20
+out_pin:Ch 21
+out_pin:Ch 22
+out_pin:Ch 23
+out_pin:Ch 24
+out_pin:Ch 25
+out_pin:Ch 26
+out_pin:Ch 27
+out_pin:Ch 28
+out_pin:Ch 29
+out_pin:Ch 30
+out_pin:Ch 31
+out_pin:Ch 32
+out_pin:Ch 33
+out_pin:Ch 34
+out_pin:Ch 35
+out_pin:Ch 36
+out_pin:Ch 37
+out_pin:Ch 38
+out_pin:Ch 39
+out_pin:Ch 40
+out_pin:Ch 41
+out_pin:Ch 42
+out_pin:LFE
+
+@init
+NCH  = 42;
+band = 0;     // band[ch] -> 0..8
+tgt  = 100;   // target gain per band
+cur  = 200;   // current (smoothed) gain
+pk   = 300;   // peak in current block
+pkd  = 400;   // peak for display (with decay)
+used = 500;   // band present in selected layout
+coef = 1 - exp(-1 / (0.02 * srate));
+first = 1;
+drag = -1;  dragF = 0;  lastcap = 0;  lastclick_t = 0;  lastclick_b = -1;
+cw = 82; kr = 24; cy = 58; bw = 24; bh = 18; by = 108;
+z1 = z2 = z3 = z4 = 0;  pkL = pkLd = 0;  curL = tgtL = 0;
+
+function setRange(a, b, k) local(i) (
+  i = a; loop(b - a + 1, band[i - 1] = k; used[k] = 1; i += 1; );
+);
+
+function setMap() local(k) (
+  k = 0; loop(9, used[k] = 0; k += 1; );
+  slider11 < 0.5 ? (
+    setRange( 1,  1, 0); setRange( 2,  7, 1); setRange( 8, 13, 2);
+    setRange(14, 17, 3); setRange(18, 25, 4); setRange(26, 29, 5);
+    setRange(30, 35, 6); setRange(36, 41, 7); setRange(42, 42, 8);
+  ) : (
+    setRange( 1,  1, 0); setRange( 2,  6, 1); setRange( 7, 16, 2);
+    setRange(17, 26, 4); setRange(27, 36, 6); setRange(37, 41, 7);
+    setRange(42, 42, 8);
+  );
+);
+
+// 2nd-order Butterworth low-pass (RBJ); two in series = 4th-order Linkwitz-Riley
+function lpCoefs(f) local(w0, cs, al, a0) (
+  w0 = 2 * $pi * f / srate;  cs = cos(w0);  al = sin(w0) / (2 * sqrt(0.5));
+  a0 = 1 + al;
+  lb0 = (1 - cs) / 2 / a0;  lb1 = (1 - cs) / a0;  lb2 = lb0;
+  la1 = -2 * cs / a0;       la2 = (1 - al) / a0;
+);
+
+function updateTargets() local(k, anysolo, g, db, master) (
+  master = 10 ^ (slider10 / 20);
+  anysolo = 0; k = 0; loop(9, slider(k + 21) > 0.5 ? anysolo = 1; k += 1; );
+  k = 0;
+  loop(9,
+    db = slider(k + 1);
+    g = db <= -60 ? 0 : 10 ^ (db / 20);
+    slider(k + 12) > 0.5 ? g = 0;
+    anysolo && slider(k + 21) < 0.5 ? g = 0;
+    tgt[k] = g * master;
+    first ? cur[k] = tgt[k];
+    k += 1;
+  );
+  // LFE (independent of band solo/mute)
+  g = slider30 <= -60 ? 0 : 10 ^ (slider30 / 20);
+  slider32 > 0.5 ? g = 0;
+  tgtL = g * master;
+  first ? curL = tgtL;
+  lpCoefs(slider31);
+  first = 0;
+);
+
+function bandName(k) (
+  k == 0 ? "N pole" : k == 1 ? "+55°" : k == 2 ? "+31°" : k == 3 ? "+18°" :
+  k == 4 ? "Equator" : k == 5 ? "-18°" : k == 6 ? "-31°" : k == 7 ? "-55°" : "S pole";
+);
+
+// --- UI helpers: columns 0..8 = bands, 9 = LFE, 10 = Master ---
+function colX(k) ( cw * k + cw * 0.5 );
+function inside(x, y, w, h) ( mouse_x >= x && mouse_x < x + w && mouse_y >= y && mouse_y < y + h );
+function knobHit(k) ( inside(colX(k) - kr, cy - kr, 2 * kr, 2 * kr) );
+function sHit(k) ( inside(colX(k) - bw - 2, by, bw, bh) );
+function mHit(k) ( inside(colX(k) + 2, by, bw, bh) );
+function fHit()  ( inside(colX(9) - bw - 2, by, 2 * bw + 4, bh) );
+function lmHit() ( inside(colX(9) - bw / 2, by + bh + 4, bw, bh) );
+function setSlider(n, v) ( slider(n) = v; slider_automate(2 ^ (n - 1)); updateTargets(); );
+function dbOf(k)  ( k == 10 ? slider10 : k == 9 ? slider30 : slider(k + 1) );
+function dbMin(k) ( k == 10 ? -24 : -60 );
+function dbDef(k) ( k == 9 ? -10 : 0 );
+function setDb(k, v) local(n) (
+  v = max(dbMin(k), min(12, v));
+  v = floor(v * 10 + 0.5) / 10;
+  n = k == 10 ? 10 : k == 9 ? 30 : k + 1;
+  setSlider(n, v);
+);
+function setFreq(f) ( setSlider(31, floor(max(40, min(160, f)) + 0.5)); );
+
+@slider
+setMap();
+updateTargets();
+
+@block
+kb = 0;
+loop(9,
+  pkd[kb] = max(pk[kb], pkd[kb] * exp(-samplesblock / (0.3 * srate)));
+  pk[kb] = 0;
+  kb += 1;
+);
+pkLd = max(pkL, pkLd * exp(-samplesblock / (0.3 * srate)));
+pkL = 0;
+
+@sample
+ks = 0;
+loop(9, cur[ks] += (tgt[ks] - cur[ks]) * coef; ks += 1; );
+curL += (tgtL - curL) * coef;
+sumW = 0;
+is = 0;
+loop(NCH,
+  sumW += spl(is);            // sum before band gains ~ W
+  bs = band[is];
+  spl(is) *= cur[bs];
+  vs = abs(spl(is));
+  vs > pk[bs] ? pk[bs] = vs;
+  is += 1;
+);
+// LR4 = 2 x 2nd-order Butterworth (TDF-II)
+y1 = lb0 * sumW + z1;  z1 = lb1 * sumW - la1 * y1 + z2;  z2 = lb2 * sumW - la2 * y1;
+y2 = lb0 * y1   + z3;  z3 = lb1 * y1   - la1 * y2 + z4;  z4 = lb2 * y1   - la2 * y2;
+spl(42) = y2 * curL;
+abs(spl(42)) > pkL ? pkL = abs(spl(42));
+
+@gfx 900 270
+// ---------- geometry ----------
+cw = gfx_w / 11;
+kr = min(cw * 0.30, 30);
+HDR = 28;
+cy = HDR + 30 + kr;
+bw = min(cw * 0.30, 24);  bh = 18;
+by = cy + kr + 26;
+
+// ---------- mouse ----------
+cap = mouse_cap & 1;
+cap && !lastcap ? (
+  kg = 0; hit = -1;
+  loop(11,
+    knobHit(kg) ? hit = kg;
+    kg < 9 ? (
+      sHit(kg) ? setSlider(kg + 21, slider(kg + 21) > 0.5 ? 0 : 1);
+      mHit(kg) ? setSlider(kg + 12, slider(kg + 12) > 0.5 ? 0 : 1);
+    );
+    kg += 1;
+  );
+  lmHit() ? setSlider(32, slider32 > 0.5 ? 0 : 1);
+  fHit() ? (
+    time_precise() - lastclick_t < 0.3 && lastclick_b == 99 ? setFreq(100) : (
+      dragF = 1; drag_y = mouse_y; drag_f = slider31; );
+    lastclick_t = time_precise(); lastclick_b = 99;
+  );
+  inside(gfx_w - 150, 5, 146, 18) ? ( setSlider(11, slider11 > 0.5 ? 0 : 1); setMap(); );
+  hit >= 0 ? (
+    time_precise() - lastclick_t < 0.3 && lastclick_b == hit ? (
+      setDb(hit, dbDef(hit)); drag = -1;
+    ) : (
+      drag = hit; drag_y = mouse_y; drag_v = dbOf(hit);
+    );
+    lastclick_t = time_precise(); lastclick_b = hit;
+  );
+);
+cap && drag >= 0 ? setDb(drag, drag_v + (drag_y - mouse_y) * ((mouse_cap & 4) ? 0.05 : 0.3));
+cap && dragF ? setFreq(drag_f * 2 ^ ((drag_y - mouse_y) / ((mouse_cap & 4) ? 600 : 150)));
+!cap ? ( drag = -1; dragF = 0; );
+lastcap = cap;
+
+mouse_wheel != 0 ? (
+  kg = 0;
+  loop(11, knobHit(kg) ? setDb(kg, dbOf(kg) + (mouse_wheel / 120) * ((mouse_cap & 4) ? 0.1 : 0.5)); kg += 1; );
+  fHit() ? setFreq(slider31 + (mouse_wheel / 120) * ((mouse_cap & 4) ? 1 : 5));
+  mouse_wheel = 0;
+);
+
+// ---------- drawing ----------
+gfx_set(0.11, 0.12, 0.14, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+gfx_setfont(1, "Arial", 13);
+gfx_set(0.16, 0.17, 0.20, 1); gfx_rect(0, 0, gfx_w, HDR);
+gfx_set(0.6, 0.62, 0.66, 1); gfx_x = 10; gfx_y = 7; gfx_drawstr("IKO42 Ring Gain");
+gfx_set(0.22, 0.24, 0.28, 1); gfx_rect(gfx_w - 150, 5, 146, 18);
+gfx_set(0.85, 0.85, 0.85, 1);
+gfx_x = gfx_w - 144; gfx_y = 8;
+gfx_drawstr(slider11 < 0.5 ? "Layout: IKO42-SYM" : "Layout: IKO42 (original)");
+
+anysolo_g = 0; kg = 0; loop(9, slider(kg + 21) > 0.5 ? anysolo_g = 1; kg += 1; );
+
+kg = 0;
+loop(11,
+  cx = colX(kg);
+  isBand = kg < 9;
+  isLFE = kg == 9;
+  act = isBand ? used[kg] : 1;
+  heard = isBand ? (act && slider(kg + 12) < 0.5 && (!anysolo_g || slider(kg + 21) > 0.5)) :
+          isLFE ? slider32 < 0.5 : 1;
+  db = dbOf(kg);
+  mn = dbMin(kg);
+
+  kg >= 9 ? ( gfx_set(0.3, 0.3, 0.33, 1); gfx_line(cw * kg, HDR + 6, cw * kg, gfx_h - 8); );
+
+  act ? gfx_set(0.9, 0.9, 0.9, 1) : gfx_set(0.4, 0.4, 0.4, 1);
+  #s = isBand ? bandName(kg) : isLFE ? "LFE" : "Master";
+  gfx_measurestr(#s, tw, th); gfx_x = cx - tw / 2; gfx_y = HDR + 8; gfx_drawstr(#s);
+
+  a0 = -2.35; a1 = 2.35;
+  ang = a0 + (a1 - a0) * (db - mn) / (12 - mn);
+  gfx_set(0.26, 0.28, 0.32, 1);
+  jj = 0; loop(4, gfx_arc(cx, cy, kr - jj, a0, a1, 1); jj += 1; );
+  heard ? (isLFE ? gfx_set(0.35, 0.6, 0.95, 1) : gfx_set(0.20, 0.78, 0.58, 1)) : gfx_set(0.45, 0.45, 0.45, 1);
+  db > mn ? ( jj = 0; loop(4, gfx_arc(cx, cy, kr - jj, a0, ang, 1); jj += 1; ); );
+  az = a0 + (a1 - a0) * (0 - mn) / (12 - mn);
+  gfx_set(0.6, 0.6, 0.6, 1);
+  gfx_line(cx + sin(az) * (kr + 2), cy - cos(az) * (kr + 2), cx + sin(az) * (kr + 5), cy - cos(az) * (kr + 5), 1);
+  gfx_set(0.95, 0.95, 0.95, 1);
+  gfx_line(cx, cy, cx + sin(ang) * (kr - 7), cy - cos(ang) * (kr - 7), 1);
+  gfx_circle(cx, cy, 3, 1, 1);
+
+  db <= -60 ? strcpy(#v, "-inf") : sprintf(#v, "%+.1f dB", db);
+  act ? gfx_set(0.85, 0.85, 0.85, 1) : gfx_set(0.4, 0.4, 0.4, 1);
+  gfx_measurestr(#v, tw, th); gfx_x = cx - tw / 2; gfx_y = cy + kr + 6; gfx_drawstr(#v);
+
+  // meters (bands and LFE)
+  kg <= 9 ? (
+    pv = isLFE ? pkLd : pkd[kg];
+    lv = pv > 0.000001 ? 20 * log10(pv) : -100;
+    mh = 2 * kr; mx = cx + kr + 6; my = cy - kr;
+    gfx_set(0.18, 0.19, 0.22, 1); gfx_rect(mx, my, 5, mh);
+    fillh = max(0, min(1, (lv + 60) / 60)) * mh;
+    lv > -3 ? gfx_set(0.9, 0.3, 0.25, 1) : lv > -12 ? gfx_set(0.9, 0.8, 0.3, 1) : gfx_set(0.25, 0.75, 0.5, 1);
+    fillh > 0 ? gfx_rect(mx, my + mh - fillh, 5, fillh);
+  );
+
+  isBand ? (
+    slider(kg + 21) > 0.5 ? gfx_set(0.95, 0.8, 0.2, 1) : gfx_set(0.25, 0.27, 0.3, 1);
+    gfx_rect(cx - bw - 2, by, bw, bh);
+    slider(kg + 21) > 0.5 ? gfx_set(0.1, 0.1, 0.1, 1) : gfx_set(0.8, 0.8, 0.8, 1);
+    gfx_measurestr("S", tw, th); gfx_x = cx - bw - 2 + (bw - tw) / 2; gfx_y = by + (bh - th) / 2; gfx_drawstr("S");
+
+    slider(kg + 12) > 0.5 ? gfx_set(0.9, 0.3, 0.25, 1) : gfx_set(0.25, 0.27, 0.3, 1);
+    gfx_rect(cx + 2, by, bw, bh);
+    slider(kg + 12) > 0.5 ? gfx_set(0.1, 0.1, 0.1, 1) : gfx_set(0.8, 0.8, 0.8, 1);
+    gfx_measurestr("M", tw, th); gfx_x = cx + 2 + (bw - tw) / 2; gfx_y = by + (bh - th) / 2; gfx_drawstr("M");
+  );
+
+  isLFE ? (
+    // crossover frequency (drag / wheel / double-click = 100 Hz)
+    gfx_set(0.22, 0.24, 0.28, 1); gfx_rect(cx - bw - 2, by, 2 * bw + 4, bh);
+    gfx_set(0.85, 0.85, 0.85, 1);
+    sprintf(#f, "%d Hz", slider31);
+    gfx_measurestr(#f, tw, th); gfx_x = cx - tw / 2; gfx_y = by + (bh - th) / 2; gfx_drawstr(#f);
+    // LFE mute
+    slider32 > 0.5 ? gfx_set(0.9, 0.3, 0.25, 1) : gfx_set(0.25, 0.27, 0.3, 1);
+    gfx_rect(cx - bw / 2, by + bh + 4, bw, bh);
+    slider32 > 0.5 ? gfx_set(0.1, 0.1, 0.1, 1) : gfx_set(0.8, 0.8, 0.8, 1);
+    gfx_measurestr("M", tw, th); gfx_x = cx - tw / 2; gfx_y = by + bh + 4 + (bh - th) / 2; gfx_drawstr("M");
+  );
+  kg += 1;
+);

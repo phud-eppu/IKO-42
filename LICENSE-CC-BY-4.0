@@ -1,0 +1,18 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Copyright (c) 2026 Przemysław Danowski
+
+This license applies to all content in this repository that is not source code:
+layouts (layouts/*.json, layouts/*.csv), documentation (README.md, docs/**),
+images (docs/img/**), the REAPER project (reaper/*.RPP) and the FX chains
+(reaper/fxchains/*.RfxChain).
+
+You are free to share and adapt this material for any purpose, including
+commercially, as long as you give appropriate credit, provide a link to the
+license, and indicate if changes were made.
+
+Suggested attribution:
+  "IKO-42" by Przemysław Danowski (https://github.com/phud-eppu/IKO-42),
+  licensed under CC BY 4.0.
+
+Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode

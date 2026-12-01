@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use IKO-42 (layouts, scripts or method), please cite it as below."
+title: "IKO-42: Ambisonics to Dolby Atmos via a spherical grid of objects"
+type: software
+version: 2.0.0
+license:
+  - MIT
+  - CC-BY-4.0
+repository-code: "https://github.com/phud-eppu/IKO-42"
+authors:
+  - family-names: Danowski
+    given-names: Przemysław
+    orcid: "https://orcid.org/0000-0002-3628-7547"
+    affiliation: "Fryderyk Chopin University of Music, Warsaw"
+keywords:
+  - Ambisonics
+  - Higher-Order Ambisonics
+  - Dolby Atmos
+  - object-based audio
+  - spatial audio
+  - REAPER
+references:
+  - type: article
+    title: "Decoding Ambisonics to Dolby Atmos using beamforming and spherical array of objects"
+    authors:
+      - family-names: Danowski
+        given-names: Przemysław
+        orcid: "https://orcid.org/0000-0002-3628-7547"
+    collection-type: book
+    collection-title: "Sonic Art. Sound Perception and Audio Engineering"
+    editors:
+      - family-names: Miśkiewicz
+        given-names: Andrzej
+      - family-names: Rogala
+        given-names: Tomira
+    publisher:
+      name: "Chopin University Press"
+      city: Warsaw
+    year: 2024
+    isbn: "978-83-65990-63-1"
+    languages:
+      - en
+    notes: "Based on a paper presented at ISSET 2023, Warsaw, 12-14 October 2023."
+    url: "https://www.researchgate.net/publication/380905519_Decoding_Ambisonics_to_Dolby_Atmos_using_beamforming_and_spherical_array_of_objects"

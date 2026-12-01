@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.RPP-bak
+*.rpp-bak
+IKO42_panner_params.txt
+.DS_Store
